@@ -4,6 +4,8 @@ An AI-powered application that lets you upload a PDF and ask natural-language qu
 
 This project is being built from first principles as a deep-learning exercise, not a quick tutorial clone. Every architectural decision, technology choice, and line of code is understood before it's written.
 
+📄 **[Daily progress log →](docs/PROGRESS.md)**
+
 ---
 
 ## Tech Stack
@@ -90,17 +92,7 @@ This project is being built from first principles as a deep-learning exercise, n
 | 20 | Resume writing |
 | 21 | Interview preparation |
 
----
-
-## Progress Log
-
-> Updated daily. Each entry links to that day's notes/code and summarizes what was learned and built.
-
-### Phase 0 — Architecture Overview
-- Defined the full system architecture and data flow.
-- Understood why frontend never talks directly to DB/AI (security, control, business logic).
-- Understood the distinction between MongoDB (exact/structured lookup) and Qdrant (meaning-based similarity search).
-- Understood why embeddings are needed instead of sending full PDF text to the LLM every time (accuracy + context window limits + cost).
+For what's actually been done so far, see the **[progress log](docs/PROGRESS.md)**.
 
 ---
 
@@ -112,5 +104,5 @@ _(Will grow as the project progresses — each new folder is explained when intr
 askpdf/
 ├── README.md
 └── docs/
-    └── notes-phase-0.md
+    └── PROGRESS.md
 ```
