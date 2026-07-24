@@ -26,3 +26,16 @@ Daily record of what was learned and built, in order. Each phase's detailed note
 - Traced the full end-to-end flow of a real AskPDF interaction (viewing uploaded PDFs), from DNS resolution to database round-trip to rendered result.
 
 📎 Detailed notes: [notes-phase-1.md](notes-phase-1.md)
+
+---
+
+### Phase 2 — Node.js Fundamentals
+- Understood Node.js precisely as a runtime environment (not a language) — V8 + extra capabilities like file/network access.
+- Understood why Node exists: lets JS run outside the browser, unifying frontend/backend language.
+- Corrected a key misconception: single-threaded isn't about "more power" — it's about never wasting thread time on waiting (I/O delegation), while multithreading is about using more CPU cores.
+- Proved the event loop's core rule with real code: synchronous code always runs to completion before the event loop processes the queue, even a 0ms setTimeout.
+- Connected this directly to AskPDF: the backend is I/O-heavy (MongoDB, Gemini, Qdrant calls), which is exactly what Node is strong at; identified CPU-heavy work as the case where this breaks down (relevant later for background workers).
+- Learned modules — import/export, ES Modules vs CommonJS, and that AskPDF will use ES Modules.
+- Learned npm, package.json, package-lock.json, and why node_modules is never committed to Git (size + it's derived/regeneratable data).
+
+📎 Detailed notes: [notes-phase-2.md](notes-phase-2.md)
