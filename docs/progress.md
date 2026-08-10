@@ -39,3 +39,16 @@ Daily record of what was learned and built, in order. Each phase's detailed note
 - Learned npm, package.json, package-lock.json, and why node_modules is never committed to Git (size + it's derived/regeneratable data).
 
 📎 Detailed notes: [notes-phase-2.md](notes-phase-2.md)
+
+---
+
+### Phase 3 — Express Fundamentals
+- Understood why Express exists over raw Node `http` (removes routing/header/parsing boilerplate).
+- Set up the real backend/ project folder (monorepo pattern), initialized package.json with `"type": "module"`, installed Express.
+- Built and ran a real Express server — first GET route, confirmed the "server hangs = it's correctly listening" behavior from Phase 1/2.
+- Added multiple routes including method-based routing on the same path (GET vs POST /api/pdfs).
+- Learned middleware via `express.json()`, and discovered firsthand that it fails silently on bad/missing JSON rather than crashing — leading to a real bug (false 201 with undefined data) that was fixed with manual route-level validation (400 Bad Request).
+- Tested everything for real using Postman — GET, POST with valid data, POST with missing/wrong fields.
+- Previewed the routes-vs-controllers separation pattern (correctly identified by reasoning it through independently), deliberately deferred to Phase 5.
+
+📎 Detailed notes: [notes-phase-3.md](notes-phase-3.md)
