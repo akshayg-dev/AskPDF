@@ -103,6 +103,16 @@ _(Will grow as the project progresses — each new folder is explained when intr
 ```
 askpdf/
 ├── README.md
+├── backend/
+│   ├── server.js
+│   ├── package.json
+│   ├── package-lock.json
+│   ├── .gitignore
+│   └── node_modules/    (not committed — see .gitignore)
 └── docs/
-    └── PROGRESS.md
+    ├── PROGRESS.md
+    ├── notes-phase-0.md
+    ├── notes-phase-1.md
+    ├── notes-phase-2.md
+    └── notes-phase-3.md
 ```
