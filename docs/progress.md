@@ -52,3 +52,16 @@ Daily record of what was learned and built, in order. Each phase's detailed note
 - Previewed the routes-vs-controllers separation pattern (correctly identified by reasoning it through independently), deliberately deferred to Phase 5.
 
 📎 Detailed notes: [notes-phase-3.md](notes-phase-3.md)
+
+---
+
+### Phase 4 — MongoDB Fundamentals
+- Understood the real, honest tradeoff between SQL and MongoDB (data nature drives the choice — not trend), using a banking transaction example to reason through when SQL's transactional guarantees actually matter.
+- Learned MongoDB vocabulary (database/collection/document/field) and the precise, interview-correct framing of "schemaless" (no DB-level enforcement, but application-level structure via Mongoose is still standard practice).
+- Set up a real MongoDB Atlas cluster (cloud-hosted, matching real industry practice).
+- Learned and correctly implemented secrets handling via `.env` + `dotenv`, including catching a real filename mistake before it could leak credentials to GitHub.
+- Installed and connected Mongoose; confirmed asynchronous connection behavior firsthand by correctly predicting execution order (server starts listening before the DB connection promise resolves).
+- Hit and correctly diagnosed a real DNS SRV lookup failure (`ECONNREFUSED`/`querySrv`) — identified it as a router-level DNS issue rather than a credentials/code problem, fixed it with `dns.setServers()`, and correctly reasoned that this fix would be unnecessary once deployed to a cloud server later.
+- Learned Mongoose Schemas and Models — defining required fields, defaults, and how this bridges MongoDB's raw flexibility with predictable application code.
+
+📎 Detailed notes: [notes-phase-4.md](notes-phase-4.md)
