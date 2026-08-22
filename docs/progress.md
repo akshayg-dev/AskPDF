@@ -65,3 +65,16 @@ Daily record of what was learned and built, in order. Each phase's detailed note
 - Learned Mongoose Schemas and Models — defining required fields, defaults, and how this bridges MongoDB's raw flexibility with predictable application code.
 
 📎 Detailed notes: [notes-phase-4.md](notes-phase-4.md)
+
+---
+
+### Phase 5 — Building Real Backend APIs
+- Restructured backend into models/routes/controllers (industry-standard separation), replacing the everything-in-server.js approach from Phase 3.
+- Built a real Mongoose model (Pdf.js) with `{ timestamps: true }` for automatic createdAt/updatedAt tracking.
+- Learned async/await precisely, connecting it directly back to Phase 2's event loop — confirmed that `await` pauses only the specific function, not the whole Node process, and corrected a misconception about "worker threads" handling DB calls (it's genuine network I/O, not local parallel work).
+- Built full CRUD (Create, Read, Update, Delete) operations in a real controller, including deliberate manual validation for precise error responses vs. relying on generic try/catch.
+- Learned route parameters (`req.params`) vs request body (`req.body`) — used `:id` in PUT/DELETE routes to identify specific resources.
+- Debugged a real case-sensitivity bug (`express.router()` vs `express.Router()`) independently by reading the error message.
+- Verified the entire CRUD loop end-to-end against real MongoDB Atlas data (not just server responses) — POST, GET, PUT, and DELETE all independently confirmed in Atlas's dashboard, proving genuine persistence.
+
+📎 Detailed notes: [notes-phase-5.md](notes-phase-5.md)
