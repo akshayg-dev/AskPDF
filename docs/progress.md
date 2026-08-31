@@ -78,3 +78,12 @@ Daily record of what was learned and built, in order. Each phase's detailed note
 - Verified the entire CRUD loop end-to-end against real MongoDB Atlas data (not just server responses) — POST, GET, PUT, and DELETE all independently confirmed in Atlas's dashboard, proving genuine persistence.
 
 📎 Detailed notes: [notes-phase-5.md](notes-phase-5.md)
+
+---
+
+### Phase 6 — File Upload System
+- Understood why `express.json()` can't handle file uploads (`multipart/form-data` vs JSON) and installed Multer to handle it properly.
+- Configured disk storage with unique, collision-resistant filenames and a `fileFilter` restricting uploads to PDFs only — with an honest discussion of disk storage being a learning-phase choice, not necessarily production-correct (flagged for revisit at deployment).
+- Traced and confirmed the exact middleware execution order for `upload.single('pdf')` running before the controller.
+- Built the real upload endpoint, storing Multer's generated filename in MongoDB as a pointer to the file on disk — verified end-to-end with a real PDF: file on disk, DB record, and filename all correctly cross-referenced.
+- Found and fixed a real bug by deliberately testing the failure path (non-PDF upload): an unhandled Multer error was producing a raw 500 HTML crash page instead of a clean 400. Diagnosed why `try/catch` in the controller couldn't catch it (error occurs earlier, inside Multer's own middleware) and fixed it with Express's 4-parameter error-handling middleware — now protecting the entire app, not just this route.

@@ -6,6 +6,7 @@ dotenv.config();
 import express from 'express';
 import mongoose from 'mongoose';
 import pdfRoutes from './routes/pdfRoutes.js';
+import { error } from 'console';
 
 const app = express();
 const PORT = 3000;
@@ -21,6 +22,11 @@ app.use('/api/pdfs', pdfRoutes);
 
 app.get('/', (req, res) => {
   res.send('AskPDF backend is alive!');
+});
+
+app.use((err, req, res, next) => {
+  console.error(err.message);
+  res.status(400).json({ error: err.message });
 });
 
 app.listen(PORT, () => {

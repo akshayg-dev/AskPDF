@@ -51,3 +51,21 @@ export async function updatePdf(req, res) {
     res.status(500).json({ error: 'Failed to update PDF' });
   }
 }
+
+export async function uploadPdf(req, res) {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: 'No PDF file uploaded' });
+    }
+
+    const newPdf = await Pdf.create({
+      filename: req.file.filename,
+      uploadedBy: req.body.uploadedBy,
+      pages: 0,
+    });
+
+    res.status(201).json(newPdf);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to upload PDF' });
+  }
+}
