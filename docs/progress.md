@@ -87,3 +87,13 @@ Daily record of what was learned and built, in order. Each phase's detailed note
 - Traced and confirmed the exact middleware execution order for `upload.single('pdf')` running before the controller.
 - Built the real upload endpoint, storing Multer's generated filename in MongoDB as a pointer to the file on disk — verified end-to-end with a real PDF: file on disk, DB record, and filename all correctly cross-referenced.
 - Found and fixed a real bug by deliberately testing the failure path (non-PDF upload): an unhandled Multer error was producing a raw 500 HTML crash page instead of a clean 400. Diagnosed why `try/catch` in the controller couldn't catch it (error occurs earlier, inside Multer's own middleware) and fixed it with Express's 4-parameter error-handling middleware — now protecting the entire app, not just this route.
+
+### Phase 7 — PDF Processing
+- Integrated the `pdf-parse` package to extract raw text from uploaded PDF buffers.
+- Encountered and debugged a deep architectural clash between modern Node v24 ES Modules (`"type": "module"`) and legacy CommonJS packages (`require`).
+- Successfully bypassed a documented bug in `pdf-parse`'s main `index.js` export by using `createRequire` to directly target the internal library file (`pdf-parse/lib/pdf-parse.js`).
+- Utilized the native Node `fs` (File System) module to read the uploaded file from the disk into a binary buffer.
+- Corrected a MongoDB connection string routing issue where Mongoose defaulted to a `test` database; successfully routed the text payload and metadata to the `askpdf` database.
+- Confirmed end-to-end extraction and persistence in MongoDB Atlas.
+
+📎 Detailed notes: [notes-phase-7.md](notes-phase-7.md)
