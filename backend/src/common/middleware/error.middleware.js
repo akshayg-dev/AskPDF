@@ -6,19 +6,22 @@ const normalizeError = (error) => {
   if (error instanceof AppError) return error;
 
   if (error instanceof multer.MulterError) {
+    if (error.code === 'LIMIT_FILE_SIZE') return new AppError(413, 'PDF exceeds the configured upload size limit');
     return new AppError(400, error.message);
   }
 
   if (error instanceof mongoose.Error.ValidationError) {
-    return new AppError(400, 'Request data failed validation', error.errors);
+    const details = Object.values(error.errors).map(({ path, message }) => ({ path, message }));
+    return new AppError(400, 'Request data failed validation', details);
   }
 
   if (error instanceof mongoose.Error.CastError) {
     return new AppError(400, 'Invalid resource identifier');
   }
 
-  if (error?.status === 400 || error?.statusCode === 400) {
-    return new AppError(400, 'Invalid request');
+  const requestStatus = error?.statusCode || error?.status;
+  if (Number.isInteger(requestStatus) && requestStatus >= 400 && requestStatus < 500) {
+    return new AppError(requestStatus, requestStatus === 413 ? 'Request payload is too large' : 'Invalid request');
   }
 
   if (error?.code === 11000) {

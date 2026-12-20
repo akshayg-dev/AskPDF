@@ -1,6 +1,9 @@
 import app from './app.js';
 import { config } from './common/config/env.js';
 import { connectDatabase, disconnectDatabase } from './common/config/database.js';
+import { initializeStorage } from './integrations/storage/local-storage.js';
+import { startDocumentQueue, closeDocumentQueue } from './queues/document.queue.js';
+import { startDocumentWorker, closeDocumentWorker } from './queues/document.worker.js';
 
 let server;
 let shuttingDown = false;
@@ -10,21 +13,35 @@ const shutdown = async (signal) => {
   shuttingDown = true;
   console.info(`${signal} received; shutting down AskPDF backend`);
 
-  try {
-    if (server) {
-      await new Promise((resolve, reject) => {
-        server.close((error) => (error ? reject(error) : resolve()));
-      });
+  const cleanupSteps = [
+    async () => {
+      if (server) await new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+    },
+    closeDocumentWorker,
+    closeDocumentQueue,
+    disconnectDatabase,
+  ];
+  for (const cleanup of cleanupSteps) {
+    try {
+      await cleanup();
+    } catch (error) {
+      console.error('Error during server shutdown:', error.name, error.message);
+      process.exitCode = 1;
     }
-    await disconnectDatabase();
-  } catch (error) {
-    console.error('Error during server shutdown:', error);
-    process.exitCode = 1;
   }
 };
 
 const startServer = async () => {
   await connectDatabase();
+  await initializeStorage();
+  await startDocumentQueue();
+  await startDocumentWorker();
+  if (shuttingDown) {
+    await closeDocumentWorker();
+    await closeDocumentQueue();
+    await disconnectDatabase();
+    return;
+  }
   server = app.listen(config.port, () => {
     console.info(`AskPDF backend listening on port ${config.port}`);
   });
@@ -40,8 +57,10 @@ process.once('SIGINT', () => void shutdown('SIGINT'));
 process.once('SIGTERM', () => void shutdown('SIGTERM'));
 
 startServer().catch(async (error) => {
-  console.error('AskPDF backend startup failed:', error);
+  console.error('AskPDF backend startup failed:', error.name, error.code || '');
   process.exitCode = 1;
+  await closeDocumentWorker().catch(() => {});
+  await closeDocumentQueue().catch(() => {});
   await disconnectDatabase().catch((disconnectError) => {
     console.error('MongoDB cleanup after startup failure failed:', disconnectError);
   });

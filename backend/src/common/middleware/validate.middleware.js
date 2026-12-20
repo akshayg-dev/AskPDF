@@ -9,6 +9,10 @@ export const validate = (schema, property = 'body') => (req, _res, next) => {
     return next(AppError.badRequest('Request validation failed', details));
   }
 
-  req[property] = result.data;
+    if (property === 'query') {
+      req.validatedQuery = result.data;
+    } else {
+      req[property] = result.data;
+    }
   return next();
 };
