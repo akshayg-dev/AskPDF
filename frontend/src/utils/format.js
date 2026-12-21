@@ -14,13 +14,29 @@ export const formatDate = (value) => {
   return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' }).format(date);
 };
 
-export const formatRelativeDate = (value) => {
+const localCalendarDay = (date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+
+export const formatRelativeDate = (value, now = new Date()) => {
   if (!value) return '';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
-  const days = Math.floor((Date.now() - date.getTime()) / 86_400_000);
-  if (days <= 0) return 'Today';
+  const days = Math.round((localCalendarDay(now) - localCalendarDay(date)) / 86_400_000);
+  if (days === 0) return 'Today';
   if (days === 1) return 'Yesterday';
-  if (days < 7) return `${days} days ago`;
+  if (days > 1 && days < 7) return `${days} days ago`;
   return formatDate(value);
 };
+
+export const formatConversationTimestamp = (value, now = new Date()) => {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const dayDifference = Math.round((localCalendarDay(now) - localCalendarDay(date)) / 86_400_000);
+  const time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(date);
+  if (dayDifference === 0) return `Today \u00b7 ${time}`;
+  if (dayDifference === 1) return `Yesterday \u00b7 ${time}`;
+  const dayLabel = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' }).format(date);
+  return `${dayLabel} \u00b7 ${time}`;
+};
+
+export const getConversationActivityTimestamp = (conversation) => conversation?.lastMessageAt || conversation?.createdAt || '';

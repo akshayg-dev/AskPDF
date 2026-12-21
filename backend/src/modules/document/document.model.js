@@ -13,6 +13,19 @@ const documentSchema = new mongoose.Schema({
   processingError: { type: String, default: null },
   chunkCount: { type: Number, default: 0 },
   vectorIndexed: { type: Boolean, default: false },
+  progress: {
+    stage: { type: String, enum: ['queued', 'extracting', 'chunking', 'embedding', 'quota_wait', 'indexing', 'completed', 'failed'], default: 'queued' },
+    percent: { type: Number, default: 0, min: 0, max: 100 },
+    totalPages: { type: Number, default: 0 },
+    extractedPages: { type: Number, default: 0 },
+    totalChunks: { type: Number, default: 0 },
+    embeddedChunks: { type: Number, default: 0 },
+    indexedVectors: { type: Number, default: 0 },
+    startedAt: { type: Date, default: null },
+    stageStartedAt: { type: Date, default: null },
+    etaSeconds: { type: Number, default: null },
+    updatedAt: { type: Date, default: Date.now },
+  },
 }, { timestamps: true, collection: 'pdfs' });
 
 documentSchema.index({ owner: 1, createdAt: -1 });

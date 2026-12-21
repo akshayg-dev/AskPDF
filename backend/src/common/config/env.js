@@ -56,10 +56,22 @@ const required = (name) => {
   return value;
 };
 
-const maxUploadBytes = Number(process.env.MAX_UPLOAD_BYTES || 20 * 1024 * 1024);
-if (!Number.isInteger(maxUploadBytes) || maxUploadBytes < 1024 || maxUploadBytes > 100 * 1024 * 1024) {
+const maxUploadBytesConfig = Number(process.env.MAX_UPLOAD_BYTES || 10 * 1024 * 1024);
+if (!Number.isInteger(maxUploadBytesConfig) || maxUploadBytesConfig < 1024 || maxUploadBytesConfig > 100 * 1024 * 1024) {
   throw new Error('MAX_UPLOAD_BYTES must be an integer from 1024 to 104857600');
 }
+const maxUploadBytes = Math.min(maxUploadBytesConfig, 10 * 1024 * 1024);
+
+const boundedInteger = (name, fallback, minimum, maximum) => {
+  const value = Number(process.env[name] || fallback);
+  if (!Number.isInteger(value) || value < minimum || value > maximum) {
+    throw new Error(`${name} must be an integer from ${minimum} to ${maximum}`);
+  }
+  return value;
+};
+const geminiMaxRpm = boundedInteger('GEMINI_MAX_RPM', 60, 1, 60);
+const geminiMaxTpm = boundedInteger('GEMINI_MAX_TPM', 23000, 10240, 25000);
+const geminiMaxRpd = boundedInteger('GEMINI_MAX_RPD', 1000, 1, 1000);
 
 const accessTokenTtlSeconds = Number(process.env.ACCESS_TOKEN_TTL_SECONDS || 900);
 const refreshTokenTtlDays = Number(process.env.REFRESH_TOKEN_TTL_DAYS || 30);
@@ -105,6 +117,9 @@ export const config = Object.freeze({
   qdrantCollection: process.env.QDRANT_COLLECTION || 'askpdf_chunks',
   retrievalScoreThreshold,
   maxUploadBytes,
+  geminiMaxRpm,
+  geminiMaxTpm,
+  geminiMaxRpd,
   storageDir: process.env.STORAGE_DIR || 'uploads',
   llmTimeoutMs,
 });

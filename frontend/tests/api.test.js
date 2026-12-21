@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { apiRequest, authApi, conversationsApi, documentsApi, getAccessToken, refreshSession, setAccessToken, streamChat, uploadDocuments } from '../src/services/api.js';
+import { ApiError, apiRequest, authApi, conversationsApi, documentsApi, getAccessToken, refreshSession, setAccessToken, streamChat, uploadDocuments } from '../src/services/api.js';
 
 test('refresh uses credentialed cookie auth and stores the rotated access token', async (t) => {
   const originalFetch = globalThis.fetch;
@@ -89,12 +89,16 @@ test('document and conversation methods use the existing backend routes', async 
   await documentsApi.reprocess('507f1f77bcf86cd799439011');
   await conversationsApi.list();
   await conversationsApi.messages('507f1f77bcf86cd799439012');
+  await conversationsApi.rename('507f1f77bcf86cd799439012', 'Renamed');
+  await conversationsApi.setPinned('507f1f77bcf86cd799439012', true);
   assert.deepEqual(urls, [
     { url: 'http://localhost:3000/api/documents?page=2&limit=20', method: 'GET' },
     { url: 'http://localhost:3000/api/documents/507f1f77bcf86cd799439011', method: 'PATCH' },
     { url: 'http://localhost:3000/api/documents/507f1f77bcf86cd799439011/reprocess', method: 'POST' },
     { url: 'http://localhost:3000/api/chat/conversations', method: 'GET' },
     { url: 'http://localhost:3000/api/chat/conversations/507f1f77bcf86cd799439012/messages', method: 'GET' },
+    { url: 'http://localhost:3000/api/chat/conversations/507f1f77bcf86cd799439012/title', method: 'PATCH' },
+    { url: 'http://localhost:3000/api/chat/conversations/507f1f77bcf86cd799439012/pin', method: 'PATCH' },
   ]);
 });
 
@@ -130,6 +134,55 @@ test('multi-PDF upload uses the pdf multipart field and reports byte progress', 
   assert.deepEqual(progress, [50, 100]);
 });
 
+test('all-failed upload preserves backend per-file failure details on HTTP 400', async (t) => {
+  const originalXhr = globalThis.XMLHttpRequest;
+  const originalToken = getAccessToken();
+  t.after(() => { globalThis.XMLHttpRequest = originalXhr; setAccessToken(originalToken); });
+  class FakeXhr {
+    upload = {};
+    open() {}
+    setRequestHeader() {}
+    send() {
+      this.status = 400;
+      this.responseText = JSON.stringify({
+        success: true,
+        message: 'No PDF files were accepted',
+        data: { documents: [], failures: [{ filename: 'broken.pdf', status: 400, message: 'Uploaded file is not a valid PDF' }] },
+      });
+      this.onload();
+    }
+  }
+  globalThis.XMLHttpRequest = FakeXhr;
+  await assert.rejects(uploadDocuments([new File(['invalid'], 'broken.pdf', { type: 'application/pdf' })]), (error) => {
+    assert.equal(error.message, 'No PDF files were accepted');
+    assert.deepEqual(error.details.uploadFailures, [{ filename: 'broken.pdf', status: 400, message: 'Uploaded file is not a valid PDF' }]);
+    return true;
+  });
+});
+
+test('partial-success upload still resolves accepted documents and individual failures', async (t) => {
+  const originalXhr = globalThis.XMLHttpRequest;
+  const originalToken = getAccessToken();
+  t.after(() => { globalThis.XMLHttpRequest = originalXhr; setAccessToken(originalToken); });
+  class FakeXhr {
+    upload = {};
+    open() {}
+    setRequestHeader() {}
+    send() {
+      this.status = 207;
+      this.responseText = JSON.stringify({
+        success: true,
+        data: { documents: [{ _id: 'accepted-1' }], failures: [{ filename: 'bad.pdf', status: 400, message: 'Not a valid PDF' }] },
+      });
+      this.onload();
+    }
+  }
+  globalThis.XMLHttpRequest = FakeXhr;
+  const response = await uploadDocuments([new File(['%PDF'], 'good.pdf', { type: 'application/pdf' })]);
+  assert.deepEqual(response.data.documents.map(({ _id }) => _id), ['accepted-1']);
+  assert.equal(response.data.failures[0].filename, 'bad.pdf');
+});
+
 test('chat streaming parses token and done events across split network chunks', async (t) => {
   const originalFetch = globalThis.fetch;
   const originalToken = getAccessToken();
@@ -139,7 +192,7 @@ test('chat streaming parses token and done events across split network chunks', 
   const chunks = [
     'event: token\ndata: {"text":"A cited "}\n\n',
     'event: token\ndata: {"text":"answer."}\n\n',
-    'event: done\ndata: {"conversationId":"conversation-1","message":{"content":"A cited answer.","citations":[{"documentName":"guide.pdf","chunkIndex":0,"excerpt":"A source."}]}}\n\n',
+    'event: done\ndata: {"conversationId":"conversation-1","userMessage":{"_id":"user-1","content":"What matters?"},"message":{"content":"A cited answer.","citations":[{"documentName":"guide.pdf","chunkIndex":0,"excerpt":"A source."}]}}\n\n',
   ];
   globalThis.fetch = async (url, options) => {
     assert.equal(String(url), 'http://localhost:3000/api/chat/stream');
@@ -161,5 +214,37 @@ test('chat streaming parses token and done events across split network chunks', 
   const result = await streamChat({ question: 'What matters?' }, { onToken: (token) => tokens.push(token) });
   assert.deepEqual(tokens, ['A cited ', 'answer.']);
   assert.equal(result.conversationId, 'conversation-1');
+  assert.equal(result.userMessage._id, 'user-1');
   assert.equal(result.message.citations[0].documentName, 'guide.pdf');
+});
+
+test('chat stream errors preserve Gemini retry-after timing for the caller', async (t) => {
+  const originalFetch = globalThis.fetch;
+  const originalToken = getAccessToken();
+  t.after(() => { globalThis.fetch = originalFetch; setAccessToken(originalToken); });
+  setAccessToken('chat-token');
+  globalThis.fetch = async () => new Response('event: error\ndata: {"message":"Answer stream failed. Please retry.","retryAfterMs":3600000}\n\n', {
+    headers: { 'Content-Type': 'text/event-stream' },
+  });
+  await assert.rejects(streamChat({ question: 'What matters?' }), (error) => {
+    assert.ok(error instanceof ApiError);
+    assert.equal(error.status, 503);
+    assert.equal(error.details.retryAfterMs, 3_600_000);
+    return true;
+  });
+});
+
+test('stream reports incomplete Gemini output as a non-retryable bad gateway response', async (t) => {
+  const originalFetch = globalThis.fetch;
+  const originalToken = getAccessToken();
+  t.after(() => { globalThis.fetch = originalFetch; setAccessToken(originalToken); });
+  setAccessToken('chat-token');
+  globalThis.fetch = async () => new Response('event: error\ndata: {"message":"Gemini reached its response length limit.","status":502,"code":"GEMINI_INCOMPLETE_RESPONSE","retryable":false}\n\n', {
+    headers: { 'Content-Type': 'text/event-stream' },
+  });
+  await assert.rejects(streamChat({ question: 'Make flashcards' }), (error) => {
+    assert.equal(error.status, 502);
+    assert.match(error.message, /response length limit/);
+    return true;
+  });
 });

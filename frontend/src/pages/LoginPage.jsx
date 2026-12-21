@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../context/AuthContext.jsx';
 import { Notice } from '../components/ui/Feedback.jsx';
 import { Icon } from '../components/Icon.jsx';
+import { AssistantMark } from '../components/chat/AssistantMark.js';
 
 export function LoginPage() {
   const { login } = useAuth();
@@ -28,7 +29,7 @@ export function LoginPage() {
 
   return (
     <main className="auth-page">
-      <div className="auth-top"><Link to="/login" className="brand"><span className="brand-mark"><span /></span><span>ask<span className="brand-light">pdf</span></span></Link><span className="auth-top-note">Document intelligence, made clear.</span></div>
+      <div className="auth-top"><Link to="/login" className="brand"><span className="brand-mark"><AssistantMark size={18} /></span><span>ask<span className="brand-light">pdf</span></span></Link><span className="auth-top-note">Document intelligence, made clear.</span></div>
       <section className="auth-card">
         <div className="auth-card-icon"><Icon name="files" size={20} /></div>
         <p className="eyebrow">WELCOME BACK</p>

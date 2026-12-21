@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { Icon } from '../Icon.jsx';
+import { AssistantMark } from '../chat/AssistantMark.js';
 
 const navItems = [
   { to: '/', label: 'Overview', icon: 'home', end: true },
@@ -44,7 +45,7 @@ export function AppShell() {
     <div className="app-shell">
       <aside className="sidebar">
         <NavLink to="/" className="brand" aria-label="AskPDF overview">
-          <span className="brand-mark" aria-hidden="true"><span /></span>
+          <span className="brand-mark"><AssistantMark size={18} /></span>
           <span>ask<span className="brand-light">pdf</span></span>
         </NavLink>
         <div className="workspace-label">WORKSPACE</div>

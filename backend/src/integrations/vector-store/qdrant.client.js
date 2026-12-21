@@ -49,7 +49,7 @@ const ensureCollection = async (dimension) => {
   }
 };
 
-export const upsertDocumentVectors = async (document, chunks, vectors) => {
+export const upsertDocumentVectors = async (document, chunks, vectors, { onBatchIndexed } = {}) => {
   if (!chunks.length || chunks.length !== vectors.length) throw new Error('Chunk/vector count mismatch');
   await ensureCollection(vectors[0].length);
   const points = chunks.map((chunk, index) => ({
@@ -71,6 +71,7 @@ export const upsertDocumentVectors = async (document, chunks, vectors) => {
   }));
   for (let offset = 0; offset < points.length; offset += 100) {
     await qdrantRequest(`${collectionUrl}/points?wait=true`, { method: 'PUT', body: { points: points.slice(offset, offset + 100) } });
+    await onBatchIndexed?.(Math.min(points.length, offset + 100), points.length);
   }
 };
 

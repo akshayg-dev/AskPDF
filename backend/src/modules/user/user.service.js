@@ -10,7 +10,7 @@ export const getCurrentUser = async (userId) => {
 };
 
 export const updateCurrentUser = async (userId, { name }) => {
-  const user = await User.findByIdAndUpdate(userId, { $set: { name } }, { new: true, runValidators: true });
+  const user = await User.findByIdAndUpdate(userId, { $set: { name } }, { returnDocument: 'after', runValidators: true });
   if (!user) throw AppError.notFound('User not found');
   return publicUser(user);
 };
