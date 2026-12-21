@@ -9,3 +9,5 @@ export const askQuestionDto = z.object({
 });
 
 export const conversationIdDto = z.object({ id: objectId });
+export const renameConversationDto = z.object({ title: z.string().trim().min(1).max(160) });
+export const pinConversationDto = z.object({ pinned: z.boolean() });

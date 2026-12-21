@@ -42,6 +42,10 @@ export const notFoundHandler = (req, res, next) => {
 export const errorHandler = (error, req, res, _next) => {
   const normalized = normalizeError(error);
 
+  if (error?.retryable && error.retryAfterMs > 0 && !res.headersSent) {
+    res.setHeader('Retry-After', String(Math.ceil(error.retryAfterMs / 1000)));
+  }
+
   if (normalized.statusCode >= 500) {
     console.error(error);
   }

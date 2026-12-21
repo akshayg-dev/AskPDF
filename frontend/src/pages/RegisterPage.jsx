@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import { useAuth } from '../context/AuthContext.jsx';
 import { Notice } from '../components/ui/Feedback.jsx';
 import { Icon } from '../components/Icon.jsx';
+import { AssistantMark } from '../components/chat/AssistantMark.js';
 
 export function RegisterPage() {
   const { register } = useAuth();
@@ -31,9 +32,9 @@ export function RegisterPage() {
 
   return (
     <main className="auth-page auth-page-register">
-      <div className="auth-top"><Link to="/login" className="brand"><span className="brand-mark"><span /></span><span>ask<span className="brand-light">pdf</span></span></Link><span className="auth-top-note">A quieter way to work with documents.</span></div>
+      <div className="auth-top"><Link to="/login" className="brand"><span className="brand-mark"><AssistantMark size={18} /></span><span>ask<span className="brand-light">pdf</span></span></Link><span className="auth-top-note">A quieter way to work with documents.</span></div>
       <section className="auth-card">
-        <div className="auth-card-icon"><Icon name="spark" size={20} /></div>
+        <div className="auth-card-icon"><AssistantMark size={20} /></div>
         <p className="eyebrow">GET STARTED</p>
         <h1>Make more of<br />what you read.</h1>
         <p className="auth-intro">Create a private workspace for your PDFs.</p>

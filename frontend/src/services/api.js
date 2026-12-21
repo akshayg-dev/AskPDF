@@ -31,10 +31,17 @@ const responsePayload = async (response) => {
   }
 };
 
-const toApiError = (response, payload) => new ApiError(
-  payload?.message || `Request failed (${response.status})`,
-  { status: response.status, details: payload?.details },
-);
+const toApiError = (response, payload) => {
+  const retryAfter = Number(response.headers?.get?.('retry-after'));
+  const details = {
+    ...payload?.details,
+    ...(Number.isFinite(retryAfter) && retryAfter > 0 ? { retryAfterMs: retryAfter * 1000 } : {}),
+  };
+  return new ApiError(payload?.message || `Request failed (${response.status})`, {
+    status: response.status,
+    details: Object.keys(details).length ? details : undefined,
+  });
+};
 
 export const refreshSession = () => {
   if (!refreshInFlight) {
@@ -123,7 +130,11 @@ const uploadAttempt = (form, onProgress, retried = false) => new Promise((resolv
     }
     if (xhr.status < 200 || xhr.status >= 300) {
       if (xhr.status === 401) notifySessionExpired();
-      reject(toApiError({ status: xhr.status }, payload));
+      const error = toApiError({ status: xhr.status }, payload);
+      if (Array.isArray(payload?.data?.failures)) {
+        error.details = { ...error.details, uploadFailures: payload.data.failures };
+      }
+      reject(error);
       return;
     }
     onProgress?.(100);
@@ -180,12 +191,16 @@ export const streamChat = async (input, { onToken, signal } = {}) => {
   const decoder = new TextDecoder();
   let buffer = '';
   let result = null;
+  let streamComplete = false;
   const handleBlock = (block) => {
     const parsed = parseSseBlock(block);
     if (!parsed) return;
     if (parsed.event === 'token') onToken?.(parsed.payload.text || '');
     if (parsed.event === 'done') result = parsed.payload;
-    if (parsed.event === 'error') throw new ApiError(parsed.payload.message || 'The answer stream failed.');
+    if (parsed.event === 'error') throw new ApiError(parsed.payload.message || 'The answer stream failed.', {
+      status: parsed.payload.status || 503,
+      details: parsed.payload.retryAfterMs ? { retryAfterMs: parsed.payload.retryAfterMs } : undefined,
+    });
   };
 
   try {
@@ -198,7 +213,9 @@ export const streamChat = async (input, { onToken, signal } = {}) => {
       if (done) break;
     }
     if (buffer.trim()) handleBlock(buffer);
+    streamComplete = true;
   } finally {
+    if (!streamComplete) await reader.cancel().catch(() => {});
     reader.releaseLock();
   }
   if (!result) throw new ApiError('The answer stream ended before the answer was saved.');
@@ -227,4 +244,6 @@ export const conversationsApi = {
   list: () => apiRequest('/api/chat/conversations'),
   messages: (id) => apiRequest(`/api/chat/conversations/${id}/messages`),
   remove: (id) => apiRequest(`/api/chat/conversations/${id}`, { method: 'DELETE' }),
+  rename: (id, title) => apiRequest(`/api/chat/conversations/${id}/title`, { method: 'PATCH', body: { title } }),
+  setPinned: (id, pinned) => apiRequest(`/api/chat/conversations/${id}/pin`, { method: 'PATCH', body: { pinned } }),
 };

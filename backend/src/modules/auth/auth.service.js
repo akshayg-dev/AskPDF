@@ -49,7 +49,7 @@ export const refresh = async (token) => {
       refreshTokenHash: hashToken(newToken),
       refreshTokenExpiresAt: new Date(Date.now() + config.refreshTokenTtlDays * 24 * 60 * 60 * 1000),
     } },
-    { new: true },
+    { returnDocument: 'after' },
   );
   if (!updated) throw AppError.unauthorized('Refresh token has already been rotated');
   return session(updated, newToken);

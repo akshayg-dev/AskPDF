@@ -4,6 +4,7 @@ import { connectDatabase, disconnectDatabase } from './common/config/database.js
 import { initializeStorage } from './integrations/storage/local-storage.js';
 import { startDocumentQueue, closeDocumentQueue } from './queues/document.queue.js';
 import { startDocumentWorker, closeDocumentWorker } from './queues/document.worker.js';
+import { closeGeminiQuotaStore } from './integrations/ai/gemini.quota.js';
 
 let server;
 let shuttingDown = false;
@@ -19,6 +20,7 @@ const shutdown = async (signal) => {
     },
     closeDocumentWorker,
     closeDocumentQueue,
+    closeGeminiQuotaStore,
     disconnectDatabase,
   ];
   for (const cleanup of cleanupSteps) {
@@ -61,6 +63,7 @@ startServer().catch(async (error) => {
   process.exitCode = 1;
   await closeDocumentWorker().catch(() => {});
   await closeDocumentQueue().catch(() => {});
+  await closeGeminiQuotaStore().catch(() => {});
   await disconnectDatabase().catch((disconnectError) => {
     console.error('MongoDB cleanup after startup failure failed:', disconnectError);
   });

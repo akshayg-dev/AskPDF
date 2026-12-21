@@ -5,6 +5,8 @@ import { AppError } from '../../common/errors/app-error.js';
 import { enqueueDocumentProcessing } from '../../queues/document.queue.js';
 import { commitUpload, createStorageKey, removeFile } from '../../integrations/storage/local-storage.js';
 import { deleteDocumentVectors } from '../../integrations/vector-store/qdrant.client.js';
+import { validatePdfUpload } from './document.validation.js';
+import { calculateDocumentProgress } from './document.progress.js';
 
 const ownedDocument = (ownerId, id) => Document.findOne({ _id: id, owner: ownerId });
 
@@ -12,6 +14,12 @@ export const uploadDocument = async (ownerId, file) => {
   if (!file) throw AppError.badRequest('PDF file is required');
 
   const temporaryFile = path.basename(file.filename);
+  try {
+    validatePdfUpload(file);
+  } catch (error) {
+    await removeFile(temporaryFile, { temporary: true });
+    throw error;
+  }
   let header;
   try {
     const prefix = await fs.open(file.path, 'r');
@@ -76,7 +84,7 @@ export const getDocument = async (ownerId, id) => {
 
 export const renameDocument = async (ownerId, id, title) => {
   const document = await Document.findOneAndUpdate(
-    { _id: id, owner: ownerId }, { $set: { title } }, { new: true, runValidators: true },
+    { _id: id, owner: ownerId }, { $set: { title } }, { returnDocument: 'after', runValidators: true },
   );
   if (!document) throw AppError.notFound('Document not found');
   return document;
@@ -85,8 +93,8 @@ export const renameDocument = async (ownerId, id, title) => {
 export const reprocessDocument = async (ownerId, id) => {
   const document = await Document.findOneAndUpdate(
     { _id: id, owner: ownerId, status: 'failed' },
-    { $set: { status: 'queued', processingError: null } },
-    { new: true },
+    { $set: { status: 'queued', processingError: null, progress: { stage: 'queued', percent: 0, totalPages: 0, extractedPages: 0, totalChunks: 0, embeddedChunks: 0, indexedVectors: 0, startedAt: null, stageStartedAt: null, etaSeconds: null, updatedAt: new Date() } } },
+    { returnDocument: 'after' },
   );
   if (!document) throw AppError.conflict('Only failed documents can be reprocessed');
   try {
@@ -102,7 +110,7 @@ export const removeDocument = async (ownerId, id) => {
   const document = await Document.findOneAndUpdate(
     { _id: id, owner: ownerId },
     { $set: { status: 'deleting' } },
-    { new: true },
+    { returnDocument: 'after' },
   );
   if (!document) throw AppError.notFound('Document not found');
 
@@ -125,12 +133,21 @@ export const removeDocument = async (ownerId, id) => {
 
 export const markDocumentProcessing = (id) => Document.findOneAndUpdate(
   { _id: id, status: { $in: ['queued', 'processing'] } },
-  { $set: { status: 'processing', processingError: null } },
-  { new: true },
+  { $set: { status: 'processing', processingError: null, 'progress.stage': 'extracting', 'progress.percent': 0, 'progress.totalPages': 0, 'progress.extractedPages': 0, 'progress.totalChunks': 0, 'progress.embeddedChunks': 0, 'progress.indexedVectors': 0, 'progress.startedAt': new Date(), 'progress.stageStartedAt': new Date(), 'progress.etaSeconds': null, 'progress.updatedAt': new Date() } },
+  { returnDocument: 'after' },
 );
 export const markDocumentReady = (id, { textLength, pages, chunkCount }) => Document.findOneAndUpdate(
   { _id: id, status: 'processing' },
-  { $set: { status: 'ready', textLength, pages, chunkCount, vectorIndexed: true, processingError: null } },
-  { new: true },
+  { $set: { status: 'ready', textLength, pages, chunkCount, vectorIndexed: true, processingError: null, progress: { stage: 'completed', percent: 100, totalPages: pages, extractedPages: pages, totalChunks: chunkCount, embeddedChunks: chunkCount, indexedVectors: chunkCount, etaSeconds: 0, updatedAt: new Date() } } },
+  { returnDocument: 'after' },
 );
 export const processableDocument = (id) => Document.findOne({ _id: id, status: 'processing' });
+
+export const updateDocumentProgress = async (id, patch) => {
+  const document = await Document.findOne({ _id: id, status: 'processing' }).select('progress').lean();
+  if (!document) return null;
+  const current = document.progress || {};
+  const stageChanged = patch.stage && patch.stage !== current.stage;
+  const progress = calculateDocumentProgress({ ...current, ...patch, ...(stageChanged ? { stageStartedAt: new Date() } : {}), updatedAt: new Date() });
+  return Document.findOneAndUpdate({ _id: id, status: 'processing' }, { $set: { progress } }, { returnDocument: 'after' }).select('progress');
+};

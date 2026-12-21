@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 
 const citationSchema = new mongoose.Schema({
+  sourceIndex: { type: Number, min: 0 },
   documentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Document', required: true },
   documentName: { type: String, required: true },
   chunkIndex: { type: Number, required: true },
