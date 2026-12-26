@@ -32,6 +32,8 @@ app.use(cors({
     return callback(AppError.badRequest('Origin is not allowed by CORS'));
   },
 }));
+
+// frontend will send the json, so we parse the json and makes the resulting js object available through req.body
 app.use(express.json({ limit: '100kb' }));
 
 app.get('/', (_req, res) => sendSuccess(res, { message: 'AskPDF backend is alive' }));

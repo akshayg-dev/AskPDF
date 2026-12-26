@@ -33,7 +33,7 @@ export const createDocumentJobProcessor = ({
 export const startDocumentWorker = async () => {
   worker = new Worker(DOCUMENT_PROCESSING_QUEUE, createDocumentJobProcessor(), {
     connection: redisConnection,
-    concurrency: 2,
+    concurrency: 1,
     limiter: { max: 1, duration: 1 },
   });
   worker.on('error', (error) => console.error('Document worker error:', error.message));
