@@ -90,6 +90,7 @@ export const upsertDocumentVectors = async (document, chunks, vectors, { onBatch
 
 export const deleteDocumentVectors = async (documentId, ownerId) => {
   try {
+    await ensurePayloadIndexes();
     return await qdrantRequest(`${collectionUrl}/points/delete?wait=true`, {
       method: 'POST',
       body: { filter: { must: [
@@ -104,6 +105,7 @@ export const deleteDocumentVectors = async (documentId, ownerId) => {
 };
 
 export const searchDocumentVectors = async ({ vector, ownerId, documentIds, limit }) => {
+  await ensurePayloadIndexes();
   const result = await qdrantRequest(`${collectionUrl}/points/query`, {
     method: 'POST',
     body: {
