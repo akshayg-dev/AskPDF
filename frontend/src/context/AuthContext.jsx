@@ -39,6 +39,11 @@ export function AuthProvider({ children }) {
     async logout() {
       try { await authApi.logout(); } finally { setAccessToken(null); setUser(null); }
     },
+    async changePassword(credentials) {
+      await authApi.changePassword(credentials);
+      setAccessToken(null);
+      setUser(null);
+    },
   }), [user, loading]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

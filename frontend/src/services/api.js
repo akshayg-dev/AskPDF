@@ -1,4 +1,6 @@
-const API_BASE = (import.meta.env?.VITE_API_URL || 'http://localhost:3000').replace(/\/$/, '');
+const API_BASE = (
+  import.meta.env?.VITE_API_URL || 'http://localhost:3000'
+).replace(/\/$/, '');
 
 let accessToken = null;
 let refreshInFlight = null;
@@ -20,7 +22,8 @@ export const getAccessToken = () => accessToken;
 
 const notifySessionExpired = () => {
   accessToken = null;
-  if (typeof window !== 'undefined') window.dispatchEvent(new Event('askpdf:session-expired'));
+  if (typeof window !== 'undefined')
+    window.dispatchEvent(new Event('askpdf:session-expired'));
 };
 
 const responsePayload = async (response) => {
@@ -35,12 +38,17 @@ const toApiError = (response, payload) => {
   const retryAfter = Number(response.headers?.get?.('retry-after'));
   const details = {
     ...payload?.details,
-    ...(Number.isFinite(retryAfter) && retryAfter > 0 ? { retryAfterMs: retryAfter * 1000 } : {}),
+    ...(Number.isFinite(retryAfter) && retryAfter > 0
+      ? { retryAfterMs: retryAfter * 1000 }
+      : {}),
   };
-  return new ApiError(payload?.message || `Request failed (${response.status})`, {
-    status: response.status,
-    details: Object.keys(details).length ? details : undefined,
-  });
+  return new ApiError(
+    payload?.message || `Request failed (${response.status})`,
+    {
+      status: response.status,
+      details: Object.keys(details).length ? details : undefined,
+    },
+  );
 };
 
 export const refreshSession = () => {
@@ -68,31 +76,46 @@ const requestHeaders = (headers, token, body) => {
   const result = new Headers(headers);
   result.set('Accept', 'application/json');
   if (token) result.set('Authorization', `Bearer ${token}`);
-  if (body !== undefined && !(body instanceof FormData) && !result.has('Content-Type')) {
+  if (
+    body !== undefined &&
+    !(body instanceof FormData) &&
+    !result.has('Content-Type')
+  ) {
     result.set('Content-Type', 'application/json');
   }
   return result;
 };
 
-export const apiRequest = async (path, {
-  method = 'GET', body, headers, auth = true, retryAuth = true, signal,
-} = {}) => {
-  const run = () => fetch(`${API_BASE}${path}`, {
-    method,
-    credentials: 'include',
-    headers: requestHeaders(headers, auth ? accessToken : null, body),
-    ...(body !== undefined ? { body: body instanceof FormData ? body : JSON.stringify(body) } : {}),
-    ...(signal ? { signal } : {}),
-  });
+export const apiRequest = async (
+  path,
+  { method = 'GET', body, headers, auth = true, retryAuth = true, signal } = {},
+) => {
+  const run = () =>
+    fetch(`${API_BASE}${path}`, {
+      method,
+      credentials: 'include',
+      headers: requestHeaders(headers, auth ? accessToken : null, body),
+      ...(body !== undefined
+        ? { body: body instanceof FormData ? body : JSON.stringify(body) }
+        : {}),
+      ...(signal ? { signal } : {}),
+    });
 
   let response = await run();
-  if (auth && retryAuth && response.status === 401 && path !== '/api/auth/refresh') {
+  if (
+    auth &&
+    retryAuth &&
+    response.status === 401 &&
+    path !== '/api/auth/refresh'
+  ) {
     try {
       await refreshSession();
       response = await run();
     } catch {
       notifySessionExpired();
-      throw new ApiError('Your session has expired. Sign in to continue.', { status: 401 });
+      throw new ApiError('Your session has expired. Sign in to continue.', {
+        status: 401,
+      });
     }
   }
   if (auth && response.status === 401) notifySessionExpired();
@@ -102,46 +125,68 @@ export const apiRequest = async (path, {
   return payload;
 };
 
-const uploadAttempt = (form, onProgress, retried = false) => new Promise((resolve, reject) => {
-  const xhr = new XMLHttpRequest();
-  xhr.open('POST', `${API_BASE}/api/documents`);
-  xhr.withCredentials = true;
-  xhr.setRequestHeader('Accept', 'application/json');
-  if (accessToken) xhr.setRequestHeader('Authorization', `Bearer ${accessToken}`);
-  xhr.upload.onprogress = (event) => {
-    if (event.lengthComputable) onProgress?.(Math.round((event.loaded / event.total) * 100));
-  };
-  xhr.onerror = () => reject(new ApiError('Network error while uploading PDFs. Check your connection and try again.'));
-  xhr.onabort = () => reject(new ApiError('Upload was cancelled.'));
-  xhr.onload = async () => {
-    let payload;
-    try { payload = JSON.parse(xhr.responseText); } catch { payload = null; }
-    if (xhr.status === 401 && !retried) {
+const uploadAttempt = (form, onProgress, retried = false) =>
+  new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${API_BASE}/api/documents`);
+    xhr.withCredentials = true;
+    xhr.setRequestHeader('Accept', 'application/json');
+    if (accessToken)
+      xhr.setRequestHeader('Authorization', `Bearer ${accessToken}`);
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable)
+        onProgress?.(Math.round((event.loaded / event.total) * 100));
+    };
+    xhr.onerror = () =>
+      reject(
+        new ApiError(
+          'Network error while uploading PDFs. Check your connection and try again.',
+        ),
+      );
+    xhr.onabort = () => reject(new ApiError('Upload was cancelled.'));
+    xhr.onload = async () => {
+      let payload;
       try {
-        await refreshSession();
+        payload = JSON.parse(xhr.responseText);
       } catch {
-        notifySessionExpired();
-        reject(new ApiError('Your session has expired. Sign in to continue.', { status: 401 }));
+        payload = null;
+      }
+      if (xhr.status === 401 && !retried) {
+        try {
+          await refreshSession();
+        } catch {
+          notifySessionExpired();
+          reject(
+            new ApiError('Your session has expired. Sign in to continue.', {
+              status: 401,
+            }),
+          );
+          return;
+        }
+        try {
+          resolve(await uploadAttempt(form, onProgress, true));
+        } catch (error) {
+          reject(error);
+        }
         return;
       }
-      try { resolve(await uploadAttempt(form, onProgress, true)); }
-      catch (error) { reject(error); }
-      return;
-    }
-    if (xhr.status < 200 || xhr.status >= 300) {
-      if (xhr.status === 401) notifySessionExpired();
-      const error = toApiError({ status: xhr.status }, payload);
-      if (Array.isArray(payload?.data?.failures)) {
-        error.details = { ...error.details, uploadFailures: payload.data.failures };
+      if (xhr.status < 200 || xhr.status >= 300) {
+        if (xhr.status === 401) notifySessionExpired();
+        const error = toApiError({ status: xhr.status }, payload);
+        if (Array.isArray(payload?.data?.failures)) {
+          error.details = {
+            ...error.details,
+            uploadFailures: payload.data.failures,
+          };
+        }
+        reject(error);
+        return;
       }
-      reject(error);
-      return;
-    }
-    onProgress?.(100);
-    resolve(payload);
-  };
-  xhr.send(form);
-});
+      onProgress?.(100);
+      resolve(payload);
+    };
+    xhr.send(form);
+  });
 
 export const uploadDocuments = async (files, onProgress) => {
   const form = new FormData();
@@ -165,13 +210,18 @@ const parseSseBlock = (block) => {
 };
 
 export const streamChat = async (input, { onToken, signal } = {}) => {
-  const send = () => fetch(`${API_BASE}/api/chat/stream`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: requestHeaders({ 'Content-Type': 'application/json' }, accessToken, input),
-    body: JSON.stringify(input),
-    ...(signal ? { signal } : {}),
-  });
+  const send = () =>
+    fetch(`${API_BASE}/api/chat/stream`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: requestHeaders(
+        { 'Content-Type': 'application/json' },
+        accessToken,
+        input,
+      ),
+      body: JSON.stringify(input),
+      ...(signal ? { signal } : {}),
+    });
 
   let response = await send();
   if (response.status === 401) {
@@ -180,12 +230,15 @@ export const streamChat = async (input, { onToken, signal } = {}) => {
       response = await send();
     } catch {
       notifySessionExpired();
-      throw new ApiError('Your session has expired. Sign in to continue.', { status: 401 });
+      throw new ApiError('Your session has expired. Sign in to continue.', {
+        status: 401,
+      });
     }
   }
   if (response.status === 401) notifySessionExpired();
   if (!response.ok) throw toApiError(response, await responsePayload(response));
-  if (!response.body) throw new ApiError('The chat stream was unavailable. Please try again.');
+  if (!response.body)
+    throw new ApiError('The chat stream was unavailable. Please try again.');
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
@@ -197,10 +250,16 @@ export const streamChat = async (input, { onToken, signal } = {}) => {
     if (!parsed) return;
     if (parsed.event === 'token') onToken?.(parsed.payload.text || '');
     if (parsed.event === 'done') result = parsed.payload;
-    if (parsed.event === 'error') throw new ApiError(parsed.payload.message || 'The answer stream failed.', {
-      status: parsed.payload.status || 503,
-      details: parsed.payload.retryAfterMs ? { retryAfterMs: parsed.payload.retryAfterMs } : undefined,
-    });
+    if (parsed.event === 'error')
+      throw new ApiError(
+        parsed.payload.message || 'The answer stream failed.',
+        {
+          status: parsed.payload.status || 503,
+          details: parsed.payload.retryAfterMs
+            ? { retryAfterMs: parsed.payload.retryAfterMs }
+            : undefined,
+        },
+      );
   };
 
   try {
@@ -218,32 +277,61 @@ export const streamChat = async (input, { onToken, signal } = {}) => {
     if (!streamComplete) await reader.cancel().catch(() => {});
     reader.releaseLock();
   }
-  if (!result) throw new ApiError('The answer stream ended before the answer was saved.');
+  if (!result)
+    throw new ApiError('The answer stream ended before the answer was saved.');
   return result;
 };
 
 export const authApi = {
   async login(credentials) {
-    const response = await apiRequest('/api/auth/login', { method: 'POST', body: credentials, auth: false, retryAuth: false });
+    const response = await apiRequest('/api/auth/login', {
+      method: 'POST',
+      body: credentials,
+      auth: false,
+      retryAuth: false,
+    });
     setAccessToken(response.data.accessToken);
     return response.data.user;
   },
-  register: (details) => apiRequest('/api/auth/register', { method: 'POST', body: details, auth: false, retryAuth: false }),
+  register: (details) =>
+    apiRequest('/api/auth/register', {
+      method: 'POST',
+      body: details,
+      auth: false,
+      retryAuth: false,
+    }),
   logout: () => apiRequest('/api/auth/logout', { method: 'POST' }),
   me: () => apiRequest('/api/auth/me'),
+  changePassword: (credentials) =>
+    apiRequest('/api/auth/change-password', {
+      method: 'PATCH',
+      body: credentials,
+    }),
 };
 
 export const documentsApi = {
-  list: (page = 1, limit = 100) => apiRequest(`/api/documents?page=${page}&limit=${limit}`),
-  rename: (id, title) => apiRequest(`/api/documents/${id}`, { method: 'PATCH', body: { title } }),
+  list: (page = 1, limit = 100) =>
+    apiRequest(`/api/documents?page=${page}&limit=${limit}`),
+  rename: (id, title) =>
+    apiRequest(`/api/documents/${id}`, { method: 'PATCH', body: { title } }),
   remove: (id) => apiRequest(`/api/documents/${id}`, { method: 'DELETE' }),
-  reprocess: (id) => apiRequest(`/api/documents/${id}/reprocess`, { method: 'POST' }),
+  reprocess: (id) =>
+    apiRequest(`/api/documents/${id}/reprocess`, { method: 'POST' }),
 };
 
 export const conversationsApi = {
   list: () => apiRequest('/api/chat/conversations'),
   messages: (id) => apiRequest(`/api/chat/conversations/${id}/messages`),
-  remove: (id) => apiRequest(`/api/chat/conversations/${id}`, { method: 'DELETE' }),
-  rename: (id, title) => apiRequest(`/api/chat/conversations/${id}/title`, { method: 'PATCH', body: { title } }),
-  setPinned: (id, pinned) => apiRequest(`/api/chat/conversations/${id}/pin`, { method: 'PATCH', body: { pinned } }),
+  remove: (id) =>
+    apiRequest(`/api/chat/conversations/${id}`, { method: 'DELETE' }),
+  rename: (id, title) =>
+    apiRequest(`/api/chat/conversations/${id}/title`, {
+      method: 'PATCH',
+      body: { title },
+    }),
+  setPinned: (id, pinned) =>
+    apiRequest(`/api/chat/conversations/${id}/pin`, {
+      method: 'PATCH',
+      body: { pinned },
+    }),
 };
