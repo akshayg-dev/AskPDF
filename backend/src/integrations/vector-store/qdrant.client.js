@@ -49,9 +49,22 @@ const ensureCollection = async (dimension) => {
   }
 };
 
+const ensurePayloadIndexes = async () => {
+  for (const field of ['owner_id', 'document_id']) {
+    await qdrantRequest(`${collectionUrl}/index?wait=true`, {
+      method: 'PUT',
+      body: {
+        field_name: field,
+        field_schema: 'keyword',
+      },
+    });
+  }
+};
+
 export const upsertDocumentVectors = async (document, chunks, vectors, { onBatchIndexed } = {}) => {
   if (!chunks.length || chunks.length !== vectors.length) throw new Error('Chunk/vector count mismatch');
   await ensureCollection(vectors[0].length);
+  await ensurePayloadIndexes();
   const points = chunks.map((chunk, index) => ({
     id: (() => {
       const bytes = createHash('sha256').update(`${document._id}:${index}`).digest().subarray(0, 16);
